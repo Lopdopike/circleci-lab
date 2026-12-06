@@ -1,9 +1,7 @@
-# .circleci/config.yml
 version: 2.1
 
 jobs:
-  # Задание 1: Установка зависимостей с кэшированием
-  install-deps:
+  test:
     docker:
       - image: cimg/python:3.11
     steps:
@@ -19,32 +17,28 @@ jobs:
           key: v1-deps-{{ checksum "requirements.txt" }}
           paths:
             - ~/.cache/pip
-      - persist_to_workspace:
-          root: .
-          paths:
-            - .
-
-  # Задание 1: Запуск тестов
-  test:
-    docker:
-      - image: cimg/python:3.11
-    steps:
-      - attach_workspace:
-          at: .
       - run:
           name: Run tests
           command: pytest
 
-  # Задание 2: Проверка форматирования (black)
   lint:
     docker:
       - image: cimg/python:3.11
     steps:
-      - attach_workspace:
-          at: .
+      - checkout
+      - restore_cache:
+          keys:
+            - v1-deps-{{ checksum "requirements.txt" }}
+            - v1-deps-
       - run:
           name: Install black
-          command: pip install black==25.12.0
+          command: |
+            pip install -r requirements.txt
+            pip install black==25.12.0
+      - save_cache:
+          key: v1-deps-{{ checksum "requirements.txt" }}
+          paths:
+            - ~/.cache/pip
       - run:
           name: Check formatting
           command: black --check .
@@ -52,10 +46,5 @@ jobs:
 workflows:
   build-test-lint:
     jobs:
-      - install-deps
-      - test:
-          requires:
-            - install-deps
-      - lint:
-          requires:
-            - install-deps
+      - test
+      - lint
